@@ -5,6 +5,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.studyplanner.data.AppDatabase
+import com.example.studyplanner.data.StudySession
+import com.example.studyplanner.data.StudySessionDao
 import com.example.studyplanner.data.Subject
 import com.example.studyplanner.data.SubjectDao
 import com.example.studyplanner.data.Task
@@ -25,6 +27,7 @@ class DatabaseTest {
     private lateinit var db: AppDatabase
     private lateinit var subjectDao: SubjectDao
     private lateinit var taskDao: TaskDao
+    private lateinit var sessionDao: StudySessionDao
 
     @Before
     fun createDb() {
@@ -32,6 +35,7 @@ class DatabaseTest {
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         subjectDao = db.subjectDao()
         taskDao = db.taskDao()
+        sessionDao = db.studySessionDao()
     }
 
     @After
@@ -102,5 +106,42 @@ class DatabaseTest {
 
         assertEquals(1, result.size)
         assertEquals("Inside", result[0].title)
+    }
+
+    // ---------- Phase 2: study sessions ----------
+
+    @Test
+    fun upcomingSessionsJoinTaskAndSubject() = runBlocking {
+        val subjectId = subjectDao.insert(Subject(name = "Mobile Computing")).toInt()
+        val taskId = taskDao.insert(
+            Task(subjectId = subjectId, title = "Quiz 2", type = "Quiz", deadline = 5000L)
+        ).toInt()
+        sessionDao.insertAll(
+            listOf(
+                StudySession(taskId = taskId, startTime = 300L, endTime = 400L, note = "Second"),
+                StudySession(taskId = taskId, startTime = 100L, endTime = 200L, note = "First"),
+                StudySession(taskId = taskId, startTime = 10L, endTime = 20L, note = "Already over")
+            )
+        )
+
+        val plan = sessionDao.getUpcoming(50L).first()
+
+        assertEquals(2, plan.size)                 // the session that ended before 50 is hidden
+        assertEquals("First", plan[0].note)        // ordered by start time
+        assertEquals("Quiz 2", plan[0].taskTitle)
+        assertEquals("Mobile Computing", plan[0].subjectName)
+    }
+
+    @Test
+    fun deletingTaskDeletesItsSessions() = runBlocking {
+        val subjectId = subjectDao.insert(Subject(name = "Databases")).toInt()
+        val taskId = taskDao.insert(
+            Task(subjectId = subjectId, title = "Project", type = "Project", deadline = 5000L)
+        ).toInt()
+        sessionDao.insertAll(listOf(StudySession(taskId = taskId, startTime = 100L, endTime = 200L)))
+
+        taskDao.delete(taskDao.getById(taskId)!!)
+
+        assertTrue(sessionDao.getUpcoming(0L).first().isEmpty())
     }
 }

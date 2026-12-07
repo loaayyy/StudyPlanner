@@ -27,4 +27,8 @@ interface TaskDao {
 
     @Query("SELECT * FROM tasks WHERE deadline BETWEEN :start AND :end ORDER BY deadline")
     fun getBetween(start: Long, end: Long): Flow<List<Task>>
+
+    // Phase 2 (AI assistant)
+    @Query("SELECT * FROM tasks ORDER BY deadline")
+    suspend fun getAllOnce(): List<Task>
 }
