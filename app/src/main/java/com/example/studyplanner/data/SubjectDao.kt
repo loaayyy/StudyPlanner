@@ -24,4 +24,11 @@ interface SubjectDao {
 
     @Query("SELECT * FROM subjects WHERE id = :id")
     suspend fun getById(id: Int): Subject?
+
+    // Phase 2 (AI assistant)
+    @Query("SELECT * FROM subjects WHERE name = :name COLLATE NOCASE LIMIT 1")
+    suspend fun getByName(name: String): Subject?
+
+    @Query("SELECT * FROM subjects ORDER BY name")
+    suspend fun getAllOnce(): List<Subject>
 }
