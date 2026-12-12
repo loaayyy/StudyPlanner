@@ -173,14 +173,16 @@ class ActionExecutorTest {
 
         val result = executor.execute(listOf(action))
 
-        verify(sessionDao).deleteFrom(any())
-        verify(sessionDao).insertAll(
-            listOf(
-                StudySession(
-                    taskId = 2,
-                    startTime = 1797000000000L,
-                    endTime = 1797003600000L,
-                    note = "Study chapter 1"
+        verify(sessionDao).replaceFrom(
+            any(),
+            eq(
+                listOf(
+                    StudySession(
+                        taskId = 2,
+                        startTime = 1797000000000L,
+                        endTime = 1797003600000L,
+                        note = "Study chapter 1"
+                    )
                 )
             )
         )
@@ -206,5 +208,179 @@ class ActionExecutorTest {
 
         assertTrue(result[0].startsWith("✗"))
         verify(taskDao, never()).insert(any())
+    }
+
+    @Test
+    fun addTask_withEmptyTitle_returnsFailure() = runTest {
+        val subject = Subject(id = 7, name = "Math")
+
+        whenever(subjectDao.getByName("Math"))
+            .thenReturn(subject)
+
+        val action = AgentAction.AddTask(
+            subjectName = "Math",
+            title = "   ",
+            type = "Assignment",
+            deadline = 1797000000000L,
+            notes = ""
+        )
+
+        val result = executor.execute(listOf(action))
+
+        assertTrue(result[0].startsWith("✗"))
+        verify(taskDao, never()).insert(any())
+    }
+
+    @Test
+    fun addTask_withInvalidDeadline_returnsFailure() = runTest {
+        val subject = Subject(id = 7, name = "Math")
+        whenever(subjectDao.getByName("Math")).thenReturn(subject)
+
+        val action = AgentAction.AddTask(
+            subjectName = "Math",
+            title = "Assignment",
+            type = "Assignment",
+            deadline = 0L,
+            notes = ""
+        )
+
+        val result = executor.execute(listOf(action))
+
+        assertTrue(result[0].startsWith("✗"))
+        verify(taskDao, never()).insert(any())
+    }
+
+    @Test
+    fun addTask_withEmptyType_returnsFailure() = runTest {
+        val subject = Subject(id = 7, name = "Math")
+        whenever(subjectDao.getByName("Math")).thenReturn(subject)
+
+        val action = AgentAction.AddTask(
+            subjectName = "Math",
+            title = "Assignment",
+            type = "   ",
+            deadline = 1797000000000L,
+            notes = ""
+        )
+
+        val result = executor.execute(listOf(action))
+
+        assertTrue(result[0].startsWith("✗"))
+        verify(taskDao, never()).insert(any())
+    }
+
+    @Test
+    fun addSubject_whenSubjectAlreadyExists_returnsFailure() = runTest {
+        val existingSubject = Subject(id = 7, name = "Math")
+        whenever(subjectDao.getByName("Math"))
+            .thenReturn(existingSubject)
+
+        val action = AgentAction.AddSubject("Math")
+
+        val result = executor.execute(listOf(action))
+
+        assertTrue(result[0].startsWith("✗"))
+        verify(subjectDao, never()).insert(any())
+    }
+
+    @Test
+    fun savePlan_withOverlappingSessions_returnsFailure() = runTest {
+        val sessions = listOf(
+            PlannedSession(
+                taskId = 1,
+                startTime = 1000L,
+                endTime = 3000L,
+                note = "First session"
+            ),
+            PlannedSession(
+                taskId = 2,
+                startTime = 2000L,
+                endTime = 4000L,
+                note = "Second session"
+            )
+        )
+
+        val action = AgentAction.SavePlan(sessions)
+
+        val result = executor.execute(listOf(action))
+
+        assertTrue(result[0].startsWith("✗"))
+        verify(sessionDao, never()).replaceFrom(any(), any())
+    }
+
+    @Test
+    fun savePlan_withInvalidTimeRange_returnsFailure() = runTest {
+        val action = AgentAction.SavePlan(
+            listOf(
+                PlannedSession(
+                    taskId = 1,
+                    startTime = 3000L,
+                    endTime = 2000L,
+                    note = "Invalid session"
+                )
+            )
+        )
+
+        val result = executor.execute(listOf(action))
+
+        assertTrue(result[0].startsWith("✗"))
+        verify(sessionDao, never()).replaceFrom(any(), any())
+    }
+
+    @Test
+    fun savePlan_withEmptySessions_returnsFailure() = runTest {
+        val result = executor.execute(
+            listOf(AgentAction.SavePlan(emptyList()))
+        )
+
+        assertTrue(result[0].startsWith("✗"))
+        verify(sessionDao, never()).replaceFrom(any(), any())
+    }
+
+    @Test
+    fun savePlan_withMissingTask_returnsFailure() = runTest {
+        whenever(taskDao.getById(999)).thenReturn(null)
+
+        val action = AgentAction.SavePlan(
+            listOf(
+                PlannedSession(
+                    taskId = 999,
+                    startTime = 1000L,
+                    endTime = 2000L,
+                    note = "Study session"
+                )
+            )
+        )
+
+        val result = executor.execute(listOf(action))
+
+        assertTrue(result[0].startsWith("✗"))
+        verify(sessionDao, never()).replaceFrom(any(), any())
+    }
+
+    @Test
+    fun updateTask_withInvalidId_returnsFailure() = runTest {
+        val action = AgentAction.UpdateTask(
+            taskId = 0,
+            title = "Updated title",
+            type = null,
+            deadline = null,
+            notes = null
+        )
+
+        val result = executor.execute(listOf(action))
+
+        assertTrue(result[0].startsWith("✗"))
+        verify(taskDao, never()).update(any())
+    }
+
+    @Test
+    fun addSubject_withEmptyName_returnsFailure() = runTest {
+        val result = executor.execute(
+            listOf(AgentAction.AddSubject("   "))
+        )
+
+        assertTrue(result[0].startsWith("✗"))
+        verify(subjectDao, never()).insert(any())
     }
 }
