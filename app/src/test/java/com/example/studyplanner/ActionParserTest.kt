@@ -14,10 +14,7 @@ class ActionParserTest {
             {
                 "message": "Subject added",
                 "actions": [
-                    {
-                        "type": "ADD_SUBJECT",
-                        "name": "Math"
-                    }
+                    {"type": "ADD_SUBJECT", "name": "Math"}
                 ]
             }
         """.trimIndent()
@@ -26,10 +23,7 @@ class ActionParserTest {
 
         assertEquals("Subject added", result.message)
         assertEquals(1, result.actions.size)
-        assertEquals(
-            AgentAction.AddSubject("Math"),
-            result.actions[0]
-        )
+        assertEquals(AgentAction.AddSubject("Math"), result.actions[0])
     }
 
     @Test
@@ -53,8 +47,8 @@ class ActionParserTest {
         val result = ActionParser.parse(json)
 
         assertEquals(1, result.actions.size)
-
         val action = result.actions[0] as AgentAction.AddTask
+
         assertEquals("Math", action.subjectName)
         assertEquals("Assignment 1", action.title)
         assertEquals("Assignment", action.type)
@@ -66,7 +60,6 @@ class ActionParserTest {
     fun parseUpdateTask_returnsCorrectAction() {
         val json = """
             {
-                "message": "Task updated",
                 "actions": [
                     {
                         "type": "UPDATE_TASK",
@@ -81,7 +74,6 @@ class ActionParserTest {
         """.trimIndent()
 
         val result = ActionParser.parse(json)
-
         val action = result.actions[0] as AgentAction.UpdateTask
 
         assertEquals(5, action.taskId)
@@ -95,17 +87,9 @@ class ActionParserTest {
     fun parseDeleteTaskAndSetDone_returnsBothActions() {
         val json = """
             {
-                "message": "Tasks updated",
                 "actions": [
-                    {
-                        "type": "DELETE_TASK",
-                        "taskId": 3
-                    },
-                    {
-                        "type": "SET_DONE",
-                        "taskId": 4,
-                        "done": true
-                    }
+                    {"type": "DELETE_TASK", "taskId": 3},
+                    {"type": "SET_DONE", "taskId": 4, "done": true}
                 ]
             }
         """.trimIndent()
@@ -121,7 +105,6 @@ class ActionParserTest {
     fun parseSavePlan_returnsCorrectSessions() {
         val json = """
             {
-                "message": "Plan saved",
                 "actions": [
                     {
                         "type": "SAVE_PLAN",
@@ -139,7 +122,6 @@ class ActionParserTest {
         """.trimIndent()
 
         val result = ActionParser.parse(json)
-
         val action = result.actions[0] as AgentAction.SavePlan
 
         assertEquals(1, action.sessions.size)
@@ -165,13 +147,8 @@ class ActionParserTest {
             {
                 "message": "Done",
                 "actions": [
-                    {
-                        "type": "UNKNOWN_ACTION"
-                    },
-                    {
-                        "type": "ADD_SUBJECT",
-                        "name": "Physics"
-                    }
+                    {"type": "UNKNOWN_ACTION"},
+                    {"type": "ADD_SUBJECT", "name": "Physics"}
                 ]
             }
         """.trimIndent()
@@ -179,9 +156,168 @@ class ActionParserTest {
         val result = ActionParser.parse(json)
 
         assertEquals(1, result.actions.size)
+        assertEquals(AgentAction.AddSubject("Physics"), result.actions[0])
+    }
+
+    @Test
+    fun parseAddSubjectWithEmptyName_skipsAction() {
+        val json = """
+            {"actions": [{"type": "ADD_SUBJECT", "name": "   "}]}
+        """.trimIndent()
+
+        assertTrue(ActionParser.parse(json).actions.isEmpty())
+    }
+
+    @Test
+    fun parseAddTaskWithInvalidDeadline_skipsAction() {
+        val json = """
+            {
+                "actions": [{
+                    "type": "ADD_TASK",
+                    "subjectName": "Math",
+                    "title": "Homework",
+                    "taskType": "Assignment",
+                    "deadline": 0
+                }]
+            }
+        """.trimIndent()
+
+        assertTrue(ActionParser.parse(json).actions.isEmpty())
+    }
+
+    @Test
+    fun parseAddTaskWithMissingFields_skipsAction() {
+        val json = """
+            {
+                "actions": [{
+                    "type": "ADD_TASK",
+                    "subjectName": "Math",
+                    "title": "Homework"
+                }]
+            }
+        """.trimIndent()
+
+        assertTrue(ActionParser.parse(json).actions.isEmpty())
+    }
+
+    @Test
+    fun parseUpdateTaskWithInvalidId_skipsAction() {
+        val json = """
+            {
+                "actions": [{
+                    "type": "UPDATE_TASK",
+                    "taskId": -1,
+                    "title": "New title"
+                }]
+            }
+        """.trimIndent()
+
+        assertTrue(ActionParser.parse(json).actions.isEmpty())
+    }
+
+    @Test
+    fun parseUpdateTaskWithNoFields_skipsAction() {
+        val json = """
+            {
+                "actions": [{
+                    "type": "UPDATE_TASK",
+                    "taskId": 5
+                }]
+            }
+        """.trimIndent()
+
+        assertTrue(ActionParser.parse(json).actions.isEmpty())
+    }
+
+    @Test
+    fun parseSetDoneWithInvalidBoolean_skipsAction() {
+        val json = """
+            {
+                "actions": [{
+                    "type": "SET_DONE",
+                    "taskId": 4,
+                    "done": "true"
+                }]
+            }
+        """.trimIndent()
+
+        assertTrue(ActionParser.parse(json).actions.isEmpty())
+    }
+
+    @Test
+    fun parseSavePlanWithInvalidTime_skipsAction() {
+        val json = """
+            {
+                "actions": [{
+                    "type": "SAVE_PLAN",
+                    "sessions": [{
+                        "taskId": 2,
+                        "startTime": 3000,
+                        "endTime": 2000
+                    }]
+                }]
+            }
+        """.trimIndent()
+
+        assertTrue(ActionParser.parse(json).actions.isEmpty())
+    }
+
+    @Test
+    fun parseSavePlanWithEmptySessions_skipsAction() {
+        val json = """
+            {
+                "actions": [{
+                    "type": "SAVE_PLAN",
+                    "sessions": []
+                }]
+            }
+        """.trimIndent()
+
+        assertTrue(ActionParser.parse(json).actions.isEmpty())
+    }
+
+    @Test
+    fun parseMalformedAction_keepsFollowingValidAction() {
+        val json = """
+            {
+                "actions": [
+                    {"type": "ADD_TASK", "deadline": "not a number"},
+                    {"type": "ADD_SUBJECT", "name": "Physics"}
+                ]
+            }
+        """.trimIndent()
+
+        val result = ActionParser.parse(json)
+
+        assertEquals(1, result.actions.size)
+        assertEquals(AgentAction.AddSubject("Physics"), result.actions[0])
+    }
+
+    @Test
+    fun parseJsonWithoutActions_returnsEmptyList() {
+        val result = ActionParser.parse("""{"message":"Hello"}""")
+
+        assertEquals("Hello", result.message)
+        assertTrue(result.actions.isEmpty())
+    }
+
+    @Test
+    fun parseMarkdownWrappedJson_returnsCorrectAction() {
+        val json = """
+            ```json
+            {
+                "actions": [
+                    {"type": "ADD_SUBJECT", "name": "Physics"}
+                ]
+            }
+            ```
+        """.trimIndent()
+
+        val result = ActionParser.parse(json)
+
         assertEquals(
-            AgentAction.AddSubject("Physics"),
-            result.actions[0]
+            listOf(AgentAction.AddSubject("Physics")),
+            result.actions
         )
     }
 }
