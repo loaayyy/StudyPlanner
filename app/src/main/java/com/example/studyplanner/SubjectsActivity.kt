@@ -69,7 +69,9 @@ class SubjectsActivity : ComponentActivity() {
                     },
                     onDelete = { subject -> scope.launch { subjectDao.delete(subject) } },
                     onSubjectClick = { subject -> openTasks(subject.id) },
-                    onCalendarClick = { openCalendar() }
+                    onCalendarClick = { openCalendar() },
+                    onAssistantClick = { openAssistant() },
+                    onPlanClick = { openStudyPlan() }
                 )
             }
         }
@@ -83,6 +85,14 @@ class SubjectsActivity : ComponentActivity() {
     private fun openCalendar() {
         startActivity(Intent(this, CalendarActivity::class.java))
     }
+
+    private fun openAssistant() {
+        startActivity(Intent(this, AssistantActivity::class.java))
+    }
+
+    private fun openStudyPlan() {
+        startActivity(Intent(this, StudyPlanActivity::class.java))
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -93,7 +103,9 @@ private fun SubjectsScreen(
     onEdit: (Subject, String) -> Unit,
     onDelete: (Subject) -> Unit,
     onSubjectClick: (Subject) -> Unit,
-    onCalendarClick: () -> Unit
+    onCalendarClick: () -> Unit,
+    onAssistantClick: () -> Unit,
+    onPlanClick: () -> Unit
 ) {
     var newName by rememberSaveable { mutableStateOf("") }
     var editingId by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -105,6 +117,8 @@ private fun SubjectsScreen(
             TopAppBar(
                 title = { Text("Subjects") },
                 actions = {
+                    TextButton(onClick = onAssistantClick) { Text("Assistant") }
+                    TextButton(onClick = onPlanClick) { Text("Plan") }
                     TextButton(onClick = onCalendarClick) { Text("Calendar") }
                 }
             )
@@ -248,7 +262,7 @@ private val previewSubjects = listOf(
 @Composable
 private fun SubjectsScreenPreview() {
     StudyPlannerTheme {
-        SubjectsScreen(previewSubjects, {}, { _, _ -> }, {}, {}, {})
+        SubjectsScreen(previewSubjects, {}, { _, _ -> }, {}, {}, {}, {}, {})
     }
 }
 
@@ -256,7 +270,7 @@ private fun SubjectsScreenPreview() {
 @Composable
 private fun SubjectsScreenLandscapePreview() {
     StudyPlannerTheme {
-        SubjectsScreen(previewSubjects, {}, { _, _ -> }, {}, {}, {})
+        SubjectsScreen(previewSubjects, {}, { _, _ -> }, {}, {}, {}, {}, {})
     }
 }
 
@@ -264,6 +278,6 @@ private fun SubjectsScreenLandscapePreview() {
 @Composable
 private fun SubjectsScreenEmptyPreview() {
     StudyPlannerTheme {
-        SubjectsScreen(emptyList(), {}, { _, _ -> }, {}, {}, {})
+        SubjectsScreen(emptyList(), {}, { _, _ -> }, {}, {}, {}, {}, {})
     }
 }
