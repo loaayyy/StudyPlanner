@@ -47,6 +47,7 @@ class TimerScreen extends StatefulWidget {
 class _TimerScreenState extends State<TimerScreen> {
   TimerMode _mode = TimerMode.focus;
   int _remaining = TimerMode.focus.seconds;
+  int _focusSessions = 0;
   Timer? _timer;
 
   bool get _isRunning => _timer != null;
@@ -98,15 +99,46 @@ class _TimerScreenState extends State<TimerScreen> {
   /// Jumps to the next mode without waiting for the time to run out.
   void _skip() => _completeSession(skipped: true);
 
-  /// Ends the current mode and moves on: Focus -> break, break -> Focus.
+  /// Ends the current mode and moves on.
+  ///
+  /// After every Focus comes a Short break, and after every 4th finished
+  /// Focus a Long break. After any break comes Focus again. A skipped Focus
+  /// is not counted as a finished session.
   void _completeSession({bool skipped = false}) {
     _stopTimer();
-    final next =
-        _mode == TimerMode.focus ? TimerMode.shortBreak : TimerMode.focus;
+    final finished = _mode;
+    if (finished == TimerMode.focus && !skipped) {
+      _focusSessions++;
+    }
+
+    final TimerMode next;
+    if (finished == TimerMode.focus) {
+      final longBreakDue = !skipped && _focusSessions % 4 == 0;
+      next = longBreakDue ? TimerMode.longBreak : TimerMode.shortBreak;
+    } else {
+      next = TimerMode.focus;
+    }
+
     setState(() {
       _mode = next;
       _remaining = next.seconds;
     });
+
+    if (!skipped) {
+      _showFinishedMessage(finished, next);
+    }
+  }
+
+  void _showFinishedMessage(TimerMode finished, TimerMode next) {
+    if (!mounted) return;
+    final message = switch (next) {
+      TimerMode.shortBreak => 'Focus done! Time for a short break',
+      TimerMode.longBreak => 'Focus done! Time for a long break',
+      TimerMode.focus => '${finished.label} over! Time to focus',
+    };
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// Formats a number of seconds as mm:ss, e.g. 1500 -> 25:00.
@@ -195,6 +227,11 @@ class _TimerScreenState extends State<TimerScreen> {
                     label: const Text('Skip'),
                   ),
                 ],
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'Focus sessions: $_focusSessions',
+                style: Theme.of(context).textTheme.titleMedium,
               ),
             ],
           ),
