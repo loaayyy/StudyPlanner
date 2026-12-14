@@ -85,9 +85,28 @@ class _TimerScreenState extends State<TimerScreen> {
   void _tick() {
     setState(() => _remaining--);
     if (_remaining <= 0) {
-      _stopTimer();
-      setState(() {});
+      _completeSession();
     }
+  }
+
+  /// Puts the current mode back to its full time.
+  void _reset() {
+    _stopTimer();
+    setState(() => _remaining = _mode.seconds);
+  }
+
+  /// Jumps to the next mode without waiting for the time to run out.
+  void _skip() => _completeSession(skipped: true);
+
+  /// Ends the current mode and moves on: Focus -> break, break -> Focus.
+  void _completeSession({bool skipped = false}) {
+    _stopTimer();
+    final next =
+        _mode == TimerMode.focus ? TimerMode.shortBreak : TimerMode.focus;
+    setState(() {
+      _mode = next;
+      _remaining = next.seconds;
+    });
   }
 
   /// Formats a number of seconds as mm:ss, e.g. 1500 -> 25:00.
@@ -155,10 +174,27 @@ class _TimerScreenState extends State<TimerScreen> {
                 ),
               ),
               const SizedBox(height: 32),
-              FilledButton.icon(
-                onPressed: _toggleStartPause,
-                icon: Icon(_isRunning ? Icons.pause : Icons.play_arrow),
-                label: Text(_isRunning ? 'Pause' : 'Start'),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                alignment: WrapAlignment.center,
+                children: [
+                  FilledButton.icon(
+                    onPressed: _toggleStartPause,
+                    icon: Icon(_isRunning ? Icons.pause : Icons.play_arrow),
+                    label: Text(_isRunning ? 'Pause' : 'Start'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _reset,
+                    icon: const Icon(Icons.replay),
+                    label: const Text('Reset'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _skip,
+                    icon: const Icon(Icons.skip_next),
+                    label: const Text('Skip'),
+                  ),
+                ],
               ),
             ],
           ),
