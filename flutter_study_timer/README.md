@@ -1,17 +1,45 @@
-# flutter_study_timer
+# Study Timer (Flutter)
 
-A new Flutter project.
+A small Pomodoro timer for studying. It is a separate Flutter app that lives
+next to the Android app (`app/`) in this repo and is **not connected** to it.
 
-## Getting Started
+## Features
 
-This project is a starting point for a Flutter application.
+- **3 modes:** Focus (25 min), Short break (5 min), Long break (15 min)
+- **Countdown** in big `mm:ss` digits inside a progress ring that shrinks as time passes
+- **Buttons:** Start / Pause (one button), Reset, Skip
+- **"What are you studying?"** field for the subject name
+- **"Focus sessions: N"** counter that goes up every time a Focus finishes
+- **Break rule:** a Short break after every Focus, and a Long break after every 4th Focus
+- **SnackBar** when time runs out, e.g. "Focus done! Time for a short break"
 
-A few resources to get you started if this is your first Flutter project:
+All the code is in [`lib/main.dart`](lib/main.dart).
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## How to run
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+You need the [Flutter SDK](https://docs.flutter.dev/get-started/install) and an
+Android emulator (or a phone with USB debugging on).
+
+```bash
+cd flutter_study_timer
+flutter pub get
+flutter devices        # make sure your emulator shows up
+flutter run
+```
+
+To run in Chrome instead: `flutter run -d chrome`.
+
+## Tests
+
+```bash
+flutter test
+```
+
+The tests check Start/Pause, Reset, Skip, a full Focus → Short break cycle and
+the Long break after 4 Focus sessions.
+
+## Quick manual check
+
+Waiting 25 minutes is slow. To try a full cycle quickly, temporarily change the
+minutes in the `TimerMode` enum in `lib/main.dart` (for example `focus('Focus', 1)`),
+run the app, then change it back before committing.

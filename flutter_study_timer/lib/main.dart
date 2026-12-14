@@ -45,6 +45,8 @@ class TimerScreen extends StatefulWidget {
 }
 
 class _TimerScreenState extends State<TimerScreen> {
+  final TextEditingController _subjectController = TextEditingController();
+
   TimerMode _mode = TimerMode.focus;
   int _remaining = TimerMode.focus.seconds;
   int _focusSessions = 0;
@@ -55,6 +57,7 @@ class _TimerScreenState extends State<TimerScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _subjectController.dispose();
     super.dispose();
   }
 
@@ -131,11 +134,15 @@ class _TimerScreenState extends State<TimerScreen> {
 
   void _showFinishedMessage(TimerMode finished, TimerMode next) {
     if (!mounted) return;
-    final message = switch (next) {
+    final subject = _subjectController.text.trim();
+    var message = switch (next) {
       TimerMode.shortBreak => 'Focus done! Time for a short break',
       TimerMode.longBreak => 'Focus done! Time for a long break',
       TimerMode.focus => '${finished.label} over! Time to focus',
     };
+    if (finished == TimerMode.focus && subject.isNotEmpty) {
+      message = '$subject: $message';
+    }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -227,6 +234,16 @@ class _TimerScreenState extends State<TimerScreen> {
                     label: const Text('Skip'),
                   ),
                 ],
+              ),
+              const SizedBox(height: 32),
+              TextField(
+                controller: _subjectController,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'What are you studying?',
+                  prefixIcon: Icon(Icons.menu_book),
+                  border: OutlineInputBorder(),
+                ),
               ),
               const SizedBox(height: 24),
               Text(
