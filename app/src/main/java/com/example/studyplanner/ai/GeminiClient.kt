@@ -1,6 +1,7 @@
 package com.example.studyplanner.ai
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -10,16 +11,22 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
 
 /**
  * Sends the conversation to Gemini with OkHttp.
  * Each item of `messages` is {"role": "system" | "user" | "model", "text": "..."}.
+ *
+ * Free Gemini models are sometimes busy (503 "high demand", 429, timeout).
+ * When that happens we wait a moment and try the next model in [MODELS],
+ * so the student only sees an error if every model is busy.
  */
 class GeminiClient(private val apiKey: String) {
 
     private val http = OkHttpClient.Builder()
-        .callTimeout(60, TimeUnit.SECONDS)
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .callTimeout(45, TimeUnit.SECONDS)
         .build()
 
     /** Throws IOException on network or API errors. */
@@ -28,18 +35,50 @@ class GeminiClient(private val apiKey: String) {
             throw IOException("Missing Gemini API key. Add GEMINI_API_KEY to local.properties.")
         }
 
+        val body = buildBody(messages).toString()
+        var lastError = "unknown error"
+
+        // Try each model in order; move to the next one only when a model is busy
+        for ((index, model) in MODELS.withIndex()) {
+            if (index > 0) delay(RETRY_DELAY_MS)
+            try {
+                return@withContext send(model, body)
+            } catch (e: BusyException) {
+                lastError = e.message ?: lastError
+            }
+        }
+
+        throw IOException("All Gemini models are busy right now. Please try again in a minute. ($lastError)")
+    }
+
+    /** One request to one model. Throws BusyException when another model should be tried. */
+    private fun send(model: String, body: String): String {
         val request = Request.Builder()
-            .url("$BASE_URL/$MODEL:generateContent")
+            .url("$BASE_URL/$model:generateContent")
             .header("x-goog-api-key", apiKey)
-            .post(buildBody(messages).toString().toRequestBody(JSON_TYPE))
+            .post(body.toRequestBody(JSON_TYPE))
             .build()
 
-        http.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                throw IOException("Gemini error ${response.code}: ${errorMessage(body)}")
+        try {
+            return http.newCall(request).execute().use {
+                val text = it.body?.string().orEmpty()
+                if (it.isSuccessful) {
+                    extractReply(text)
+                } else {
+                    val code = it.code
+                    val message = "Gemini error $code: ${errorMessage(text)}"
+
+                    // 404 = model not available, 429 = limit reached, 5xx = busy -> try the next model.
+                    // Other errors (400 bad request, 401/403 wrong key) are the same for every model -> stop.
+                    if (code == 404 || code == 429 || code >= 500) {
+                        throw BusyException("$model: $message")
+                    }
+                    throw IOException(message)
+                }
             }
-            extractReply(body)
+        } catch (e: InterruptedIOException) {
+            // The model took longer than callTimeout -> try the next model
+            throw BusyException("$model: timeout")
         }
     }
 
@@ -98,9 +137,21 @@ class GeminiClient(private val apiKey: String) {
             "unknown error"
         }
 
+    /** The model was busy or not available: try the next one. */
+    private class BusyException(message: String) : IOException(message)
+
     private companion object {
         const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
-        const val MODEL = "gemini-3.5-flash-lite"   // flash is often overloaded (503), lite is fast
+
+        /** Tried in this order. The first is the fastest; the others are backups. */
+        val MODELS = listOf(
+            "gemini-3.5-flash-lite",
+            "gemini-flash-lite-latest",
+            "gemini-3.1-flash-lite",
+            "gemini-3-flash-preview"   // slower, last backup
+        )
+
+        const val RETRY_DELAY_MS = 1000L
         val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }
