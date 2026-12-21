@@ -7,6 +7,7 @@ import com.example.studyplanner.data.StudySession
 import com.example.studyplanner.data.SubjectDao
 import com.example.studyplanner.data.TaskDao
 import com.example.studyplanner.data.StudySessionDao
+import kotlinx.coroutines.CancellationException
 
 class ActionExecutor(
     private val subjectDao: SubjectDao,
@@ -50,7 +51,9 @@ class ActionExecutor(
                     is AgentAction.AddTask -> {
                         val subjectName = action.subjectName.trim()
                         val title = action.title.trim()
-                        val type = action.type.trim()
+                        val rawType = action.type.trim()
+                        val normalizedType =
+                            TaskValidation.normalizeType(rawType)
 
                         when {
                             subjectName.isEmpty() ->
@@ -62,11 +65,17 @@ class ActionExecutor(
                             title.length > 200 ->
                                 "✗ Task title is too long"
 
-                            type.isEmpty() ->
+                            rawType.isEmpty() ->
                                 "✗ Task type cannot be empty"
 
-                            type.length > 50 ->
+                            rawType.length > 50 ->
                                 "✗ Task type is too long"
+
+                            normalizedType == null ->
+                                "✗ Invalid task type"
+
+                            action.notes.length > TaskValidation.MAX_NOTE ->
+                                "✗ Task notes are too long"
 
                             action.deadline <= 0L ->
                                 "✗ Invalid task deadline"
@@ -81,7 +90,7 @@ class ActionExecutor(
                                     val task = Task(
                                         subjectId = subject.id,
                                         title = title,
-                                        type = type,
+                                        type = normalizedType,
                                         deadline = action.deadline,
                                         notes = action.notes.trim()
                                     )
@@ -95,6 +104,10 @@ class ActionExecutor(
 
                     // 3. Update Task
                     is AgentAction.UpdateTask -> {
+                        val normalizedType = action.type?.let {
+                            TaskValidation.normalizeType(it)
+                        }
+
                         when {
                             action.taskId <= 0 ->
                                 "✗ Invalid task ID"
@@ -114,6 +127,14 @@ class ActionExecutor(
                             action.type != null &&
                                     action.type.length > 50 ->
                                 "✗ Task type is too long"
+
+                            action.type != null &&
+                                    normalizedType == null ->
+                                "✗ Invalid task type"
+
+                            action.notes != null &&
+                                    action.notes.length > TaskValidation.MAX_NOTE ->
+                                "✗ Task notes are too long"
 
                             action.deadline != null &&
                                     action.deadline <= 0L ->
@@ -135,10 +156,13 @@ class ActionExecutor(
                                     val updatedTask = existingTask.copy(
                                         title = action.title?.trim()
                                             ?: existingTask.title,
-                                        type = action.type?.trim()
+
+                                        type = normalizedType
                                             ?: existingTask.type,
+
                                         deadline = action.deadline
                                             ?: existingTask.deadline,
+
                                         notes = action.notes?.trim()
                                             ?: existingTask.notes
                                     )
@@ -211,7 +235,7 @@ class ActionExecutor(
                                 "✗ Invalid study session data"
 
                             action.sessions.any {
-                                it.note.length > 500
+                                it.note.length > TaskValidation.MAX_NOTE
                             } ->
                                 "✗ Study session note is too long"
 
@@ -246,8 +270,6 @@ class ActionExecutor(
                                         sessions
                                     )
 
-
-
                                     "✓ Saved study plan (${sessions.size} sessions)"
                                 }
                             }
@@ -255,6 +277,8 @@ class ActionExecutor(
                     }
                 }
 
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 "✗ ${e.message ?: "Could not execute action"}"
             }
