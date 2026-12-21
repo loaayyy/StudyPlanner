@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -34,7 +35,7 @@ enum TimerMode {
   final String label;
   final int minutes;
 
-  int get seconds => minutes * 60;
+  Duration get duration => Duration(minutes: minutes);
 }
 
 class TimerScreen extends StatefulWidget {
@@ -48,9 +49,14 @@ class _TimerScreenState extends State<TimerScreen> {
   final TextEditingController _subjectController = TextEditingController();
 
   TimerMode _mode = TimerMode.focus;
-  int _remaining = TimerMode.focus.seconds;
+  Duration _remaining = TimerMode.focus.duration;
   int _focusSessions = 0;
   Timer? _timer;
+
+  /// When the running mode ends. The time left is worked out from this on
+  /// every tick instead of counting ticks, so the countdown stays right even
+  /// if ticks come late (phone locked, app in the background).
+  DateTime? _endTime;
 
   bool get _isRunning => _timer != null;
 
@@ -65,18 +71,22 @@ class _TimerScreenState extends State<TimerScreen> {
     _stopTimer();
     setState(() {
       _mode = mode;
-      _remaining = mode.seconds;
+      _remaining = mode.duration;
     });
   }
 
   /// One button does both: start when paused, pause when running.
   void _toggleStartPause() {
     if (_isRunning) {
+      // Keep the exact time left, including the part of a second.
+      final left = _timeLeft();
       _stopTimer();
-      setState(() {});
+      setState(() => _remaining = left);
     } else {
       setState(() {
-        _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+        _endTime = clock.now().add(_remaining);
+        _timer = Timer.periodic(
+            const Duration(milliseconds: 200), (_) => _tick());
       });
     }
   }
@@ -84,11 +94,17 @@ class _TimerScreenState extends State<TimerScreen> {
   void _stopTimer() {
     _timer?.cancel();
     _timer = null;
+    _endTime = null;
+  }
+
+  Duration _timeLeft() {
+    final left = _endTime!.difference(clock.now());
+    return left.isNegative ? Duration.zero : left;
   }
 
   void _tick() {
-    setState(() => _remaining--);
-    if (_remaining <= 0) {
+    setState(() => _remaining = _timeLeft());
+    if (_remaining == Duration.zero) {
       _completeSession();
     }
   }
@@ -96,7 +112,7 @@ class _TimerScreenState extends State<TimerScreen> {
   /// Puts the current mode back to its full time.
   void _reset() {
     _stopTimer();
-    setState(() => _remaining = _mode.seconds);
+    setState(() => _remaining = _mode.duration);
   }
 
   /// Jumps to the next mode without waiting for the time to run out.
@@ -124,7 +140,7 @@ class _TimerScreenState extends State<TimerScreen> {
 
     setState(() {
       _mode = next;
-      _remaining = next.seconds;
+      _remaining = next.duration;
     });
 
     if (!skipped) {
@@ -148,8 +164,11 @@ class _TimerScreenState extends State<TimerScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  /// Formats a number of seconds as mm:ss, e.g. 1500 -> 25:00.
-  String _format(int totalSeconds) {
+  /// Formats the time left as mm:ss, e.g. 25 minutes -> 25:00.
+  /// A part of a second counts as a whole one, so 00:00 only shows at the end.
+  String _format(Duration time) {
+    final totalSeconds =
+        (time.inMicroseconds / Duration.microsecondsPerSecond).ceil();
     final minutes = (totalSeconds ~/ 60).toString().padLeft(2, '0');
     final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
     return '$minutes:$seconds';
@@ -158,7 +177,8 @@ class _TimerScreenState extends State<TimerScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final progress = _remaining / _mode.seconds;
+    final progress =
+        _remaining.inMicroseconds / _mode.duration.inMicroseconds;
 
     return Scaffold(
       appBar: AppBar(

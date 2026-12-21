@@ -6,7 +6,9 @@ next to the Android app (`app/`) in this repo and is **not connected** to it.
 ## Features
 
 - **3 modes:** Focus (25 min), Short break (5 min), Long break (15 min)
-- **Countdown** in big `mm:ss` digits inside a progress ring that shrinks as time passes
+- **Countdown** in big `mm:ss` digits inside a progress ring that shrinks as time passes.
+  The time left is worked out from the end time, so it stays right even if the phone
+  is locked or the app is in the background
 - **Buttons:** Start / Pause (one button), Reset, Skip
 - **"What are you studying?"** field for the subject name
 - **"Focus sessions: N"** counter that goes up every time a Focus finishes
@@ -17,8 +19,10 @@ All the code is in [`lib/main.dart`](lib/main.dart).
 
 ## How to run
 
-You need the [Flutter SDK](https://docs.flutter.dev/get-started/install) and an
-Android emulator (or a phone with USB debugging on).
+You need the [Flutter SDK](https://docs.flutter.dev/get-started/install)
+**3.47 or newer** (the app uses the `material_ui` package; check with
+`flutter --version`, update with `flutter upgrade`) and an Android emulator
+(or a phone with USB debugging on).
 
 ```bash
 cd flutter_study_timer
@@ -35,8 +39,9 @@ To run in Chrome instead: `flutter run -d chrome`.
 flutter test
 ```
 
-The tests check Start/Pause, Reset, Skip, a full Focus → Short break cycle and
-the Long break after 4 Focus sessions.
+The tests check Start/Pause, Reset, Skip, that a pause keeps the part of a
+second already counted, a full Focus → Short break cycle and the Long break
+after 4 Focus sessions.
 
 ## Quick manual check
 
