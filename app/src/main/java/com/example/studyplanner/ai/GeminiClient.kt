@@ -100,7 +100,7 @@ class GeminiClient(private val apiKey: String) {
 
     private companion object {
         const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
-        const val MODEL = "gemini-3.5-flash"   // change it if your key uses another model
+        const val MODEL = "gemini-3.5-flash-lite"   // flash is often overloaded (503), lite is fast    const val MODEL = "gemini-3.5-flash"   // change it if your key uses another model
         val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }
