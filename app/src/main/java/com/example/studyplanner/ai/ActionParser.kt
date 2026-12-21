@@ -11,7 +11,6 @@ object ActionParser {
     private const val MAX_SUBJECT_NAME = 100
     private const val MAX_TITLE = 200
     private const val MAX_TYPE = 50
-    private const val MAX_NOTE = 500
 
     fun parse(raw: String): AgentReply {
         return try {
@@ -74,20 +73,28 @@ object ActionParser {
             "ADD_TASK" -> {
                 val subject = item.stringValue("subjectName")?.trim()
                     ?: return null
+
                 val title = item.stringValue("title")?.trim()
                     ?: return null
-                val type = item.stringValue("taskType")?.trim()
+
+                val rawType = item.stringValue("taskType")?.trim()
                     ?: return null
+
+                val normalizedType =
+                    TaskValidation.normalizeType(rawType)
+                        ?: return null
+
                 val deadline = item.longValue("deadline")
                     ?: return null
+
                 val notes = item.stringValue("notes") ?: ""
 
                 if (
                     subject.isEmpty() ||
                     title.isEmpty() ||
                     title.length > MAX_TITLE ||
-                    type.isEmpty() ||
-                    type.length > MAX_TYPE ||
+                    rawType.length > MAX_TYPE ||
+                    notes.length > TaskValidation.MAX_NOTE ||
                     deadline <= 0L
                 ) {
                     null
@@ -95,7 +102,7 @@ object ActionParser {
                     AgentAction.AddTask(
                         subjectName = subject,
                         title = title,
-                        type = type,
+                        type = normalizedType,
                         deadline = deadline,
                         notes = notes
                     )
@@ -111,6 +118,12 @@ object ActionParser {
                 val deadline = item.optionalLong("deadline")
                 val notes = item.optionalString("notes")
 
+                val normalizedType = if (type is String) {
+                    TaskValidation.normalizeType(type)
+                } else {
+                    null
+                }
+
                 if (
                     taskId <= 0 ||
                     title == INVALID ||
@@ -122,15 +135,19 @@ object ActionParser {
                     (title is String &&
                             (title.isBlank() || title.length > MAX_TITLE)) ||
                     (type is String &&
-                            (type.isBlank() || type.length > MAX_TYPE)) ||
-                    (deadline is Long && deadline <= 0L)
+                            (type.isBlank() ||
+                                    type.length > MAX_TYPE ||
+                                    normalizedType == null)) ||
+                    (deadline is Long && deadline <= 0L) ||
+                    (notes is String &&
+                            notes.length > TaskValidation.MAX_NOTE)
                 ) {
                     null
                 } else {
                     AgentAction.UpdateTask(
                         taskId = taskId,
                         title = title as String?,
-                        type = type as String?,
+                        type = normalizedType,
                         deadline = deadline as Long?,
                         notes = notes as String?
                     )
@@ -141,7 +158,11 @@ object ActionParser {
                 val taskId = item.intValue("taskId")
                     ?: return null
 
-                if (taskId > 0) AgentAction.DeleteTask(taskId) else null
+                if (taskId > 0) {
+                    AgentAction.DeleteTask(taskId)
+                } else {
+                    null
+                }
             }
 
             "SET_DONE" -> {
@@ -165,7 +186,8 @@ object ActionParser {
     }
 
     private fun parseSavePlan(item: JSONObject): AgentAction? {
-        val sessionsJson = item.optJSONArray("sessions") ?: return null
+        val sessionsJson = item.optJSONArray("sessions")
+            ?: return null
 
         if (
             sessionsJson.length() == 0 ||
@@ -188,7 +210,7 @@ object ActionParser {
                 taskId <= 0 ||
                 start <= 0L ||
                 end <= start ||
-                note.length > MAX_NOTE
+                note.length > TaskValidation.MAX_NOTE
             ) {
                 return null
             }
@@ -241,9 +263,11 @@ object ActionParser {
 
     private fun JSONObject.intValue(key: String): Int? {
         val value = longValue(key) ?: return null
+
         if (value !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) {
             return null
         }
+
         return value.toInt()
     }
 
