@@ -51,6 +51,23 @@ void main() {
     expect(find.text('Focus sessions: 0'), findsOneWidget);
   });
 
+  testWidgets('Pausing keeps the part of a second already counted',
+      (tester) async {
+    await tester.pumpWidget(const StudyTimerApp());
+
+    // 1.5 s, pause, then 0.5 s more = exactly 2 s in total.
+    await tester.tap(find.text('Start'));
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.tap(find.text('Pause'));
+    await tester.pump();
+    await tester.tap(find.text('Start'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Pause'));
+    await tester.pump();
+
+    expect(find.text('24:58'), findsOneWidget);
+  });
+
   testWidgets('Full Focus -> Short break cycle with SnackBar',
       (tester) async {
     await tester.pumpWidget(const StudyTimerApp());
